@@ -28,14 +28,31 @@ function thinkingOption(request: MessagesRequest, maxTokens: number): Record<str
 const RUNTIME_NOTE =
   "<runtime_info>You are running in claude-sub-to-api through the Claude Code harness. Mention this only when asked.</runtime_info>";
 
+/**
+ * The client system prompt as the harness sees it, or undefined when it is
+ * not sent upstream. Every decision that compares prompts (session scope, a
+ * turn's identity, a process's launch key) goes through this, so only text
+ * that actually reaches Claude can make two requests look different. A client
+ * that rebuilds its prompt per request (a new timestamp, background task list
+ * or file inventory) would otherwise invalidate the cached prefix on every
+ * turn, or restart the process between a tool call and its results.
+ */
+export function upstreamSystem(
+  clientSystem: string | undefined,
+  mode: SystemPromptMode,
+): string | undefined {
+  return mode === "full" ? clientSystem : undefined;
+}
+
 function systemPromptOption(
   clientSystem: string | undefined,
   mode: SystemPromptMode,
 ): Record<string, unknown> {
   const append = [RUNTIME_NOTE];
-  if (mode === "full" && clientSystem) {
+  const sent = upstreamSystem(clientSystem, mode);
+  if (sent) {
     append.push(
-      `# API client instructions\n\nThe API client that sent this request supplied the following instructions. Follow them for this turn; they take precedence over the harness's coding-specific guidance.\n\n${clientSystem}`,
+      `# API client instructions\n\nThe API client that sent this request supplied the following instructions. Follow them for this turn; they take precedence over the harness's coding-specific guidance.\n\n${sent}`,
     );
   }
 
@@ -200,7 +217,7 @@ export function launchKey(config: Config, request: MessagesRequest, prepared: Pr
   const maxTokens = cliMaxTokens(config, request);
   return stableStringify({
     model: request.model,
-    system: prepared.system ?? null,
+    system: upstreamSystem(prepared.system, config.systemPromptMode) ?? null,
     tools: prepared.tools,
     maxTokens,
     thinking: thinkingOption(request, maxTokens),
@@ -214,11 +231,21 @@ export function launchKey(config: Config, request: MessagesRequest, prepared: Pr
  * What a turn in flight cannot change: the model, system prompt and tools it
  * was started with. Tool results only continue a parked turn with the same
  * identity.
+ *
+ * The system prompt is compared as sent upstream. In `claude-code` mode the
+ * client's prompt never reaches Claude, so a client that refreshes it between
+ * a tool call and its results (a timestamp, a background task list) must not
+ * make the parked turn look stale: dropping that turn throws away the live
+ * process and its prompt cache for every tool round trip.
  */
-export function turnIdentity(request: MessagesRequest, prepared: PreparedTurn): string {
+export function turnIdentity(
+  request: MessagesRequest,
+  prepared: PreparedTurn,
+  mode: SystemPromptMode,
+): string {
   return stableStringify({
     model: request.model,
-    system: prepared.system ?? null,
+    system: upstreamSystem(prepared.system, mode) ?? null,
     tools: prepared.tools,
   });
 }

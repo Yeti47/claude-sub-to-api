@@ -10,6 +10,7 @@ import { ApiError, ClientAbort, ClaudeRunner, type RunResult } from "../claude/r
 import type { ModelCatalog } from "../claude/models.js";
 import type { SessionStore, ResumeDecision } from "../session/store.js";
 import { deriveConversationKey, systemHash } from "../session/hashes.js";
+import { upstreamSystem } from "../claude/options.js";
 import { estimateInputTokens } from "../anthropic/count.js";
 import {
   compactionResponse,
@@ -154,7 +155,11 @@ export function createHandler(deps: Deps) {
     const scope = {
       model: request.model,
       cwd: config.cwd,
-      systemHash: systemHash(systemText(request.system) ?? null),
+      // A session is scoped by the prompt Claude is given, not by the one the
+      // client built: in `claude-code` mode the client's system prompt is not
+      // sent at all. Hashing it there would start a fresh session (and a full
+      // uncached prompt) whenever a client refreshes its own prompt text.
+      systemHash: systemHash(upstreamSystem(systemText(request.system), config.systemPromptMode) ?? null),
     };
     // Requests of one conversation run in order. A side request that shares
     // the client's session id but uses another model or system prompt (title

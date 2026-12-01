@@ -1221,8 +1221,36 @@ test("a rate limit with a known reset time carries retry-after", () => {
   assert.equal(errorFor({ type: "rate_limit", message: "limit" }).retryAfter, undefined);
 });
 
-test("tool results sent with another system prompt do not continue the parked turn", async () => {
+test("tool results sent with another system prompt continue the parked turn", async () => {
+  // In `claude-code` mode the client's system prompt is not sent upstream, so
+  // a client that rebuilds it between the tool call and its results (a new
+  // timestamp, say) must keep the live process and its prompt cache.
   const { runner, state, run } = toolRunner(["t1"]);
+  await run("r1", undefined);
+  const parked = state.pending!;
+
+  const second = await run("r2", undefined, {
+    request: {
+      model: "claude-sonnet-5-5",
+      messages: [
+        { role: "user", content: "find x" },
+        { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "lookup", input: { q: "x" } }] },
+        toolResultMessage(["t1"]),
+      ],
+      system: "A different prompt.",
+      tools: [lookupTool],
+    },
+  });
+  assert.deepEqual(parked.pendingIds(), []);
+  assert.equal(state.calls, 1);
+  assert.equal(second.reused, true);
+  runner.closeAll();
+});
+
+test("tool results sent with another upstream system prompt do not continue the parked turn", async () => {
+  // In `full` mode the client's prompt is part of the request, so changing it
+  // changes what Claude sees and the parked turn must be dropped.
+  const { runner, state, run } = toolRunner(["t1"], { systemPromptMode: "full" });
   await run("r1", undefined);
   const parked = state.pending!;
 

@@ -211,6 +211,56 @@ test("plans a resume for an appended turn and a fork for a rewritten one", async
   }
 });
 
+test("the client system prompt is not part of a session's scope in claude-code mode", async () => {
+  // Rebuilding a client prompt per request must not throw away the session and
+  // its prompt cache, because that prompt is never sent to Claude.
+  const sessions = new SessionStore(undefined, createLogger("error"));
+  const plans: ResumeDecision[] = [];
+  const runner = {
+    run: async (input: {
+      plan?: () => ResumeDecision;
+      record?: (result: RunResult, decision?: ResumeDecision) => void;
+    }) => {
+      const decision = input.plan?.() ?? { kind: "fresh" };
+      plans.push(decision);
+      const result: RunResult = { response, sessionId: "session-test", leafUuid: "leaf-1" };
+      input.record?.(result, decision);
+      return result;
+    },
+  };
+
+  await withServer(
+    async (base) => {
+      const send = (system: string, messages: unknown[]) =>
+        fetch(`${base}/v1/messages`, {
+          method: "POST",
+          headers: {
+            "x-api-key": "secret",
+            "x-session-id": "drift-1",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 10, system, messages }),
+        });
+
+      assert.equal((await send("Today is Monday.", [{ role: "user", content: "hi" }])).status, 200);
+      assert.equal(
+        (
+          await send("Today is Tuesday.", [
+            { role: "user", content: "hi" },
+            { role: "assistant", content: "hello" },
+            { role: "user", content: "again" },
+          ])
+        ).status,
+        200,
+      );
+    },
+    { runner: runner as never, sessions },
+  );
+
+  assert.equal(plans[0]?.kind, "fresh");
+  assert.equal(plans[1]?.kind, "resume");
+});
+
 test("a stream that fails before its first event gets the real HTTP status", async () => {
   await withServer(
     async (base) => {

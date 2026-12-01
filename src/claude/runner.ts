@@ -221,7 +221,7 @@ export class ClaudeRunner {
       const prepared = prepareTurn(input.request, {
         resumeFromIndex: input.request.messages.length - 1,
       });
-      if (parked.identity === turnIdentity(input.request, prepared)) {
+      if (parked.identity === turnIdentity(input.request, prepared, this.config.systemPromptMode)) {
         return this.continueParked(parked, input, toolResults);
       }
       // The client changed the model, system prompt or tools between the
@@ -473,7 +473,7 @@ export class ClaudeRunner {
         key: input.conversationKey,
         model: request.model,
         launchKey: launch.launchKey,
-        identity: turnIdentity(request, launch.prepared),
+        identity: turnIdentity(request, launch.prepared, this.config.systemPromptMode),
         includeThinking: wantsThinking(request),
         bridge,
         pending,
