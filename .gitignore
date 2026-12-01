@@ -4,3 +4,5 @@ dist/
 .credentials.json
 *.log
 .DS_Store
+csub2api_log.json
+recent_logs.log
