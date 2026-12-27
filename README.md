@@ -76,13 +76,13 @@ curl http://localhost:8080/v1/messages \
   -H "content-type: application/json" \
   -H "x-api-key: $PROXY_API_KEY" \
   -H "anthropic-version: 2023-06-01" \
-  -d '{"model":"claude-opus-5-5","max_tokens":64,"messages":[{"role":"user","content":"Say hi in one word."}]}'
+  -d '{"model":"claude-opus-5-6","max_tokens":64,"messages":[{"role":"user","content":"Say hi in one word."}]}'
 
 # Streaming
 curl -N http://localhost:8080/v1/messages \
   -H "content-type: application/json" \
   -H "x-api-key: $PROXY_API_KEY" \
-  -d '{"model":"claude-opus-5-5","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"Count to three."}]}'
+  -d '{"model":"claude-opus-5-6","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"Count to three."}]}'
 
 # Models
 curl http://localhost:8080/v1/models -H "x-api-key: $PROXY_API_KEY"
@@ -92,7 +92,7 @@ curl http://localhost:8080/v1/models -H "x-api-key: $PROXY_API_KEY"
 curl http://localhost:8080/v1/messages/count_tokens \
   -H "content-type: application/json" \
   -H "x-api-key: $PROXY_API_KEY" \
-  -d '{"model":"claude-opus-5-5","messages":[{"role":"user","content":"Say hi in one word."}]}'
+  -d '{"model":"claude-opus-5-6","messages":[{"role":"user","content":"Say hi in one word."}]}'
 
 curl http://localhost:8080/healthz
 ```

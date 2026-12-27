@@ -15,8 +15,8 @@ const CACHE_MS = 10 * 60_000;
 const CREATED_AT = "2025-01-01T00:00:00Z";
 
 const FALLBACK: ModelRow[] = [
-  ["claude-opus-5-5", "Claude Opus 5.5"],
-  ["claude-sonnet-5-5", "Claude Sonnet 5.5"],
+  ["claude-opus-5-6", "Claude Opus 5.6"],
+  ["claude-sonnet-5-6", "Claude Sonnet 5.6"],
   ["claude-haiku-5-5", "Claude Haiku 5.5"],
 ].map(([id, name]) => ({
   type: "model" as const,
